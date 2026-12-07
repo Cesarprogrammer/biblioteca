@@ -10,7 +10,8 @@
                     <span class="eyebrow">Mente activa</span>
                     <h1 class="mente-hero__titulo font-display">Menos pantalla,<br /><em>más mente.</em></h1>
                     <p class="mente-hero__texto">
-                        Memorama, crucigrama y sopa de letras para ejercitar la memoria, el vocabulario y la concentración, y un reto para leer
+                        Memorama, crucigrama y sopa de letras para ejercitar la memoria, el vocabulario y la concentración, con temas de
+                        literatura, animales, deportes, música, el espacio y más, que puedes combinar para un reto mayor. Y un reto para leer
                         sin el celular cerca. Puedes jugar aquí o imprimir y hacerlo en papel, con lápiz, como antes.
                     </p>
                     <div class="d-flex flex-wrap ga-3 mt-6">
@@ -59,6 +60,24 @@
             </div>
         </section>
 
+        <!-- ============ Habilidades ============ -->
+        <section class="contenedor seccion-mente pt-0">
+            <div class="text-center mb-10" v-revelar>
+                <span class="eyebrow">Para pensar de verdad</span>
+                <h2 class="titulo-seccion font-display">Entrena tu mente</h2>
+                <p class="habilidades__bajada">Cinco juegos, cinco habilidades. Cada uno con cinco niveles, de Fácil a Genio.</p>
+            </div>
+            <div class="habilidades">
+                <router-link v-for="(h, i) in habilidades" :key="h.to" :to="h.to" class="habilidad enlace-limpio" :style="{ '--tono': h.tono }" v-revelar="i * 70">
+                    <span class="actividad__icono"><v-icon :icon="h.icono" size="30" /></span>
+                    <span class="actividad__etiqueta">{{ h.etiqueta }}</span>
+                    <h3 class="habilidad__titulo font-display">{{ h.titulo }}</h3>
+                    <p class="actividad__texto">{{ h.texto }}</p>
+                    <span class="actividad__ir">Jugar <v-icon icon="mdi-arrow-right" size="18" /></span>
+                </router-link>
+            </div>
+        </section>
+
         <!-- ============ Hábitos ============ -->
         <section class="seccion-mente seccion-mente--tinte">
             <div class="contenedor">
@@ -83,7 +102,60 @@ import { computed, onMounted, ref } from 'vue';
 import http from '@/api/http';
 import vRevelar from '@/directives/revelar';
 
-const ICONOS = { memorama: 'mdi-cards-outline', crucigrama: 'mdi-grid', sopa: 'mdi-alphabetical-variant', lectura: 'mdi-book-clock-outline' };
+const ICONOS = {
+    memorama: 'mdi-cards-outline',
+    crucigrama: 'mdi-grid',
+    sopa: 'mdi-alphabetical-variant',
+    lectura: 'mdi-book-clock-outline',
+    asociativa: 'mdi-link-variant',
+    matematico: 'mdi-calculator-variant-outline',
+    logica: 'mdi-lock-question',
+    atencion: 'mdi-eye-outline',
+    visual: 'mdi-view-grid-outline',
+};
+
+const habilidades = [
+    {
+        to: '/mente/asociaciones',
+        icono: 'mdi-link-variant',
+        etiqueta: 'Memoria asociativa',
+        titulo: 'Parejas asociadas',
+        texto: 'Memoriza parejas de imagen y palabra sin relación entre sí y recuérdalas después.',
+        tono: '#C2410C',
+    },
+    {
+        to: '/mente/calculo',
+        icono: 'mdi-calculator-variant-outline',
+        etiqueta: 'Razonamiento matemático',
+        titulo: 'Cálculo y series',
+        texto: 'Cálculo mental, porcentajes, ecuaciones y series numéricas. Con la explicación de cada respuesta.',
+        tono: '#1E5B4F',
+    },
+    {
+        to: '/mente/codigo',
+        icono: 'mdi-lock-question',
+        etiqueta: 'Deducción lógica',
+        titulo: 'Descifra el código',
+        texto: 'Adivina la combinación secreta usando solo las pistas de cada intento.',
+        tono: '#7D5BA6',
+    },
+    {
+        to: '/mente/atencion',
+        icono: 'mdi-eye-outline',
+        etiqueta: 'Atención selectiva',
+        titulo: 'Color y palabra',
+        texto: '¿De qué color es la tinta? Parece fácil hasta que la palabra dice otro color.',
+        tono: '#2F7FC1',
+    },
+    {
+        to: '/mente/patrones',
+        icono: 'mdi-view-grid-outline',
+        etiqueta: 'Memoria visual',
+        titulo: 'Recuerda el patrón',
+        texto: 'Las casillas se iluminan un instante. ¿Recuerdas cuáles eran? Cada ronda, una más.',
+        tono: '#5FB3A1',
+    },
+];
 
 const estado = ref({ sesion: false, actividades: [] });
 const hechasHoy = computed(() => estado.value.actividades.filter((a) => a.completada_hoy).length);
@@ -94,8 +166,8 @@ const actividades = [
         to: '/mente/memorama',
         icono: 'mdi-cards-outline',
         etiqueta: 'Memoria',
-        titulo: 'Memorama literario',
-        texto: 'Empareja cada libro con su autor. Tres niveles, del calentamiento al desafío.',
+        titulo: 'Memorama',
+        texto: 'Empareja cada libro con su autor, cada animal con su nombre y mucho más. Diez temas y cinco niveles, de Fácil a Genio.',
         beneficio: 'Memoria a corto plazo y atención',
         tono: '#2F7FC1',
     },
@@ -104,7 +176,7 @@ const actividades = [
         icono: 'mdi-grid',
         etiqueta: 'Palabras',
         titulo: 'Crucigrama del día',
-        texto: 'Un crucigrama nuevo cada día, igual para todos. Juégalo aquí o imprímelo.',
+        texto: 'Un crucigrama nuevo cada día para cada tema y nivel, de Fácil a Genio. Juégalo aquí o imprímelo.',
         beneficio: 'Vocabulario y razonamiento',
         tono: '#1E5B4F',
     },
@@ -113,7 +185,7 @@ const actividades = [
         icono: 'mdi-alphabetical-variant',
         etiqueta: 'Atención',
         titulo: 'Sopa de letras',
-        texto: 'Busca palabras de literatura, autores o partes del libro. En diagonal y al revés en los niveles altos.',
+        texto: 'Busca palabras de literatura, autores, animales, frutas, deportes y más. Cinco niveles: en Genio solo conoces la primera letra.',
         beneficio: 'Atención visual y paciencia',
         tono: '#7D5BA6',
     },
@@ -390,6 +462,51 @@ onMounted(async () => {
     margin-top: 12px;
     font-weight: 700;
     color: var(--tono);
+}
+
+.habilidades__bajada {
+    margin-top: 8px;
+    color: rgba(var(--v-theme-on-background), 0.7);
+}
+
+.habilidades {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+
+.habilidad {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 24px;
+    border-radius: 24px;
+    background: rgb(var(--v-theme-surface));
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+    border-top: 4px solid var(--tono);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.habilidad:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 30px 60px -36px color-mix(in srgb, var(--tono) 70%, transparent);
+}
+
+.habilidad .actividad__icono {
+    width: 54px;
+    height: 54px;
+    border-radius: 16px;
+}
+
+.habilidad__titulo {
+    font-size: 1.35rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.habilidad .actividad__ir {
+    margin-top: auto;
+    padding-top: 8px;
 }
 
 .titulo-seccion {

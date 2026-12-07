@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
- * «Mente activa»: memorama, crucigrama y reto de lectura sin pantalla.
+ * «Mente activa»: juegos de palabras, de habilidades cognitivas y reto de lectura sin pantalla.
+ * Las actividades y sus puntos se definen en config/tienda.php (clave «mente»).
  *
  * Para que los puntos no se consigan con una simple petición, el servidor
  * apunta cuándo empezó cada actividad (en la sesión) y exige un tiempo mínimo real.

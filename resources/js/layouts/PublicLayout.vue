@@ -148,7 +148,7 @@
                         <h4 class="pie__titulo">Para lectores</h4>
                         <router-link to="/mente" class="pie__enlace">Mente activa</router-link>
                         <router-link to="/mente/crucigrama" class="pie__enlace">Crucigrama del día</router-link>
-                        <router-link to="/mente/memorama" class="pie__enlace">Memorama literario</router-link>
+                        <router-link to="/mente/memorama" class="pie__enlace">Memorama</router-link>
                         <router-link to="/mente/sopa" class="pie__enlace">Sopa de letras</router-link>
                         <router-link to="/juego" class="pie__enlace">Juego «Primeras líneas»</router-link>
                         <router-link to="/#animo" class="pie__enlace">¿Qué leo hoy?</router-link>

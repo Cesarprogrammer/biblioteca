@@ -7,31 +7,42 @@
 
             <header class="sopa__cabecera">
                 <div>
-                    <span class="eyebrow">{{ esDelDia ? `Sopa de letras del día · ${fechaHoy}` : 'Sopa de letras' }} · {{ TEMAS[tema].nombre }}</span>
+                    <span class="eyebrow">{{ esDelDia ? `Sopa de letras del día · ${fechaHoy}` : 'Sopa de letras' }} · {{ nombreTemas(temas, TEMAS) }}</span>
                     <h1 class="sopa__titulo font-display">Encuentra las palabras</h1>
                     <p class="sopa__bajada no-imprimir">
                         Arrastra sobre las letras, o toca la primera y luego la última.
                         <template v-if="nivel === 'facil'">En este nivel van en horizontal y en vertical.</template>
                         <template v-else-if="nivel === 'medio'">También hay palabras en diagonal.</template>
+                        <template v-else-if="nivel === 'genio'">En cualquier dirección y solo conoces la primera letra de cada palabra. ¡Suerte, genio!</template>
                         <template v-else>En cualquier dirección, ¡incluso al revés!</template>
                     </p>
                     <p class="solo-imprimir">Nombre: ______________________ &nbsp;&nbsp; Tiempo: ________ · {{ sitio.nombre }}</p>
                 </div>
             </header>
 
+            <SelectorOpciones v-model="temas" :opciones="TEMAS" etiqueta="Temas" multiple class="no-imprimir mb-2" @cambio="nueva(esDelDia)" />
+            <SelectorOpciones v-model="nivel" :opciones="NIVELES" etiqueta="Nivel" class="no-imprimir mb-3" @cambio="nueva(esDelDia)" />
+
             <div class="opciones no-imprimir">
-                <v-btn-toggle v-model="tema" mandatory rounded="pill" density="comfortable" color="primary" variant="outlined" @update:model-value="nueva(esDelDia)">
-                    <v-btn v-for="(t, k) in TEMAS" :key="k" :value="k" :prepend-icon="t.icono">{{ t.nombre }}</v-btn>
-                </v-btn-toggle>
-                <v-btn-toggle v-model="nivel" mandatory rounded="pill" density="comfortable" color="secondary" variant="outlined" @update:model-value="nueva(esDelDia)">
-                    <v-btn v-for="(n, k) in NIVELES" :key="k" :value="k">{{ n.nombre }}</v-btn>
-                </v-btn-toggle>
                 <v-btn-toggle :model-value="esDelDia ? 'dia' : 'azar'" mandatory rounded="pill" density="comfortable" variant="outlined">
                     <v-btn value="dia" @click="nueva(true)">Del día</v-btn>
                     <v-btn value="azar" @click="nueva(false)">Al azar</v-btn>
                 </v-btn-toggle>
                 <v-btn variant="tonal" rounded="pill" prepend-icon="mdi-printer-outline" @click="imprimir">Imprimir</v-btn>
             </div>
+
+            <p class="aviso-nivel no-imprimir">
+                <v-icon icon="mdi-heart" size="18" color="#E11D48" />
+                <span>
+                    Nivel {{ NIVELES[nivel].nombre }}: tienes <strong>{{ NIVELES[nivel].oportunidades }} oportunidades</strong>. Cada vez que
+                    marcas letras que no forman una palabra de la lista, gastas una.
+                </span>
+            </p>
+            <MarcadorJuego
+                class="no-imprimir mb-6"
+                :oportunidades="{ restantes: oportunidades, total: NIVELES[nivel].oportunidades }"
+                :golpe="golpe"
+            />
 
             <div class="sopa__cuerpo">
                 <!-- Rejilla -->
@@ -55,6 +66,7 @@
                                 :stroke="h.color"
                                 class="trazo"
                             />
+                            <line v-for="r in reveladas" :key="`r-${r.palabra}`" v-bind="extremos(r.celdas)" class="trazo trazo--revelada" />
                             <line v-if="seleccion.length > 1" v-bind="extremos(seleccion)" class="trazo trazo--seleccion" />
                         </svg>
                         <template v-for="(fila, f) in sopa.letras" :key="f">
@@ -76,7 +88,7 @@
                         <span class="reloj"><v-icon icon="mdi-timer-outline" size="18" /> {{ reloj }}</span>
                         <span>{{ hallazgos.length }} / {{ sopa.palabras.length }} palabras</span>
                         <v-spacer />
-                        <v-btn variant="text" size="small" prepend-icon="mdi-lightbulb-on-outline" :disabled="completa" @click="darPista">Pista</v-btn>
+                        <v-btn variant="text" size="small" prepend-icon="mdi-lightbulb-on-outline" :disabled="completa || perdido" @click="darPista">Pista</v-btn>
                         <v-btn variant="text" size="small" prepend-icon="mdi-refresh" @click="nueva(false)">Otra</v-btn>
                     </div>
                 </div>
@@ -85,9 +97,14 @@
                 <aside class="lista">
                     <h2 class="lista__titulo">Palabras a encontrar</h2>
                     <ul>
-                        <li v-for="p in sopa.palabras" :key="p.palabra" :class="{ hallada: hallada(p.palabra) }" :style="{ '--color': colorDe(p.palabra) }">
-                            <v-icon :icon="hallada(p.palabra) ? 'mdi-check-circle' : 'mdi-circle-outline'" size="18" />
-                            {{ p.palabra }}
+                        <li
+                            v-for="p in sopa.palabras"
+                            :key="p.palabra"
+                            :class="{ hallada: hallada(p.palabra), revelada: perdido && !hallada(p.palabra) }"
+                            :style="{ '--color': colorDe(p.palabra) }"
+                        >
+                            <v-icon :icon="hallada(p.palabra) ? 'mdi-check-circle' : perdido ? 'mdi-close-circle-outline' : 'mdi-circle-outline'" size="18" />
+                            {{ NIVELES[nivel].ocultas && !hallada(p.palabra) && !perdido ? oculta(p.palabra) : p.palabra }}
                         </li>
                     </ul>
                     <p v-if="mensaje" class="lista__mensaje no-imprimir" :class="`lista__mensaje--${mensaje.tipo}`">{{ mensaje.texto }}</p>
@@ -97,12 +114,21 @@
             <!-- Final -->
             <v-dialog v-model="terminado" max-width="520">
                 <v-card rounded="xl" class="final">
-                    <span class="final__icono"><v-icon icon="mdi-magnify-expand" size="44" /></span>
-                    <h2 class="font-display text-h4 text-center">¡Todas encontradas!</h2>
-                    <p class="text-center text-medium-emphasis mt-2">
-                        {{ sopa.palabras.length }} palabras en {{ reloj }}<template v-if="pistas"> · {{ pistas }} {{ pistas === 1 ? 'pista' : 'pistas' }}</template>.
+                    <span class="final__icono" :class="{ 'final__icono--perdido': perdido }">
+                        <v-icon :icon="perdido ? 'mdi-heart-broken' : 'mdi-magnify-expand'" size="44" />
+                    </span>
+                    <h2 class="font-display text-h4 text-center">{{ perdido ? 'Sin oportunidades' : '¡Todas encontradas!' }}</h2>
+                    <p v-if="perdido" class="text-center text-medium-emphasis mt-2">
+                        Encontraste {{ encontradasAlPerder }} de {{ sopa.palabras.length }} palabras. Las que faltaban están marcadas en gris.
                     </p>
-                    <v-alert v-if="resultado?.puntos_ganados" type="success" variant="tonal" rounded="lg" class="mt-4" icon="mdi-star-four-points">
+                    <p v-else class="text-center text-medium-emphasis mt-2">
+                        {{ sopa.palabras.length }} palabras en {{ reloj }}<template v-if="pistas"> · {{ pistas }} {{ pistas === 1 ? 'pista' : 'pistas' }}</template>
+                        · te {{ oportunidades === 1 ? 'sobró 1 oportunidad' : `sobraron ${oportunidades} oportunidades` }}.
+                    </p>
+                    <v-alert v-if="perdido" type="info" variant="tonal" rounded="lg" class="mt-4">
+                        Encuentra todas las palabras sin agotar las oportunidades para sumar puntos.
+                    </v-alert>
+                    <v-alert v-else-if="resultado?.puntos_ganados" type="success" variant="tonal" rounded="lg" class="mt-4" icon="mdi-star-four-points">
                         ¡Has ganado <strong>{{ resultado.puntos_ganados }} puntos</strong> del club!
                     </v-alert>
                     <v-alert v-else-if="resultado?.sinSesion" type="info" variant="tonal" rounded="lg" class="mt-4">
@@ -126,6 +152,9 @@ import { useRoute } from 'vue-router';
 import sitio from '@/config/sitio';
 import { NIVELES, TEMAS, generarSopa, linea } from '@/utils/sopa';
 import { completarActividad, iniciarActividad } from '@/utils/mente';
+import { claveTemas, nombreTemas, temasDeUrl } from '@/utils/temas';
+import SelectorOpciones from '@/components/publico/SelectorOpciones.vue';
+import MarcadorJuego from '@/components/publico/mente/MarcadorJuego.vue';
 
 const COLORES = ['#2F7FC1', '#E07A3F', '#5FB3A1', '#C2410C', '#7D5BA6', '#C9A227', '#E11D48', '#1E5B4F', '#0EA5E9', '#A8743A', '#65A30D', '#DB2777'];
 
@@ -134,7 +163,7 @@ const hoy = new Date();
 const claveDia = `${hoy.getFullYear()}-${hoy.getMonth() + 1}-${hoy.getDate()}`;
 const fechaHoy = hoy.toLocaleDateString(sitio.locale, { day: 'numeric', month: 'long' });
 
-const tema = ref('literatura');
+const temas = ref(temasDeUrl(route.query.tema, TEMAS, 'literatura'));
 const nivel = ref('facil');
 const esDelDia = ref(true);
 const sopa = ref({ tamano: 10, letras: [], palabras: [] });
@@ -148,6 +177,11 @@ const segundos = ref(0);
 const terminado = ref(false);
 const resultado = ref(null);
 const rejilla = ref(null);
+const oportunidades = ref(NIVELES.facil.oportunidades);
+const perdido = ref(false);
+const golpe = ref(false);
+const encontradasAlPerder = ref(0);
+const reveladas = ref([]); // palabras mostradas al perder
 let inicio = null;
 let arrastrando = false;
 let cronometro = null;
@@ -160,6 +194,8 @@ const celdasSeleccion = computed(() => new Set(seleccion.value.map(([f, c]) => `
 
 const hallada = (palabra) => hallazgos.value.some((h) => h.palabra === palabra);
 const colorDe = (palabra) => hallazgos.value.find((h) => h.palabra === palabra)?.color ?? 'transparent';
+/** «MARIPOSA» → «M _ _ _ _ _ _ _» (nivel Genio) */
+const oculta = (palabra) => `${palabra[0]}${' _'.repeat(palabra.length - 1)}`;
 const enSeleccion = (f, c) => celdasSeleccion.value.has(`${f},${c}`);
 const enHallazgo = (f, c) => celdasHalladas.value.has(`${f},${c}`);
 
@@ -181,7 +217,7 @@ function celdaEn(e) {
 
 function alPresionar(e) {
     const celda = celdaEn(e);
-    if (!celda || completa.value) return;
+    if (!celda || completa.value || perdido.value) return;
     e.preventDefault();
     rejilla.value.setPointerCapture?.(e.pointerId);
     arrastrando = true;
@@ -233,8 +269,28 @@ function comprobar(celdas) {
     } else if (sopa.value.palabras.some((p) => p.palabra === texto || p.palabra === reves)) {
         avisar('info', 'Esa ya la encontraste.');
     } else {
-        avisar('error', `«${texto}» no está en la lista.`);
+        fallar(`«${texto}» no está en la lista.`);
     }
+}
+
+/** Selección equivocada: gasta una oportunidad */
+function fallar(motivo) {
+    oportunidades.value--;
+    golpe.value = true;
+    setTimeout(() => (golpe.value = false), 500);
+    const quedan = oportunidades.value;
+    avisar('error', quedan ? `${motivo} Te ${quedan === 1 ? 'queda 1 oportunidad' : `quedan ${quedan} oportunidades`}.` : `${motivo} Te quedaste sin oportunidades.`);
+    if (!quedan) perder();
+}
+
+/** Sin oportunidades: se muestran en gris las palabras que faltaban */
+function perder() {
+    clearInterval(cronometro);
+    perdido.value = true;
+    encontradasAlPerder.value = hallazgos.value.length;
+    reveladas.value = sopa.value.palabras.filter((p) => !hallada(p.palabra));
+    pista.value = null;
+    setTimeout(() => (terminado.value = true), 1200);
 }
 
 function avisar(tipo, texto) {
@@ -249,7 +305,8 @@ function darPista() {
     const p = restantes[Math.floor(Math.random() * restantes.length)];
     pista.value = p.celdas[0];
     pistas.value++;
-    avisar('info', `Pista: «${p.palabra}» empieza en la letra que parpadea.`);
+    const nombre = NIVELES[nivel.value].ocultas ? oculta(p.palabra) : p.palabra;
+    avisar('info', `Pista: «${nombre}» empieza en la letra que parpadea.`);
 }
 
 async function terminar() {
@@ -261,13 +318,16 @@ async function terminar() {
 function nueva(delDia) {
     esDelDia.value = delDia;
     clearInterval(cronometro);
-    sopa.value = generarSopa(delDia ? `sopa-${claveDia}-${tema.value}-${nivel.value}` : `sopa-${Date.now()}`, tema.value, nivel.value);
+    sopa.value = generarSopa(delDia ? `sopa-${claveDia}-${claveTemas(temas.value)}-${nivel.value}` : `sopa-${Date.now()}`, temas.value, nivel.value);
     hallazgos.value = [];
     seleccion.value = [];
     pendiente.value = null;
     pista.value = null;
     pistas.value = 0;
     mensaje.value = null;
+    oportunidades.value = NIVELES[nivel.value].oportunidades;
+    perdido.value = false;
+    reveladas.value = [];
     terminado.value = false;
     resultado.value = null;
     segundos.value = 0;
@@ -506,6 +566,31 @@ onBeforeUnmount(() => {
 
 .lista li.hallada .v-icon {
     color: var(--color);
+}
+
+.lista li.revelada {
+    color: rgba(var(--v-theme-on-surface), 0.45);
+}
+
+.trazo--revelada {
+    stroke: #9E9E9E;
+    stroke-dasharray: 3 3;
+}
+
+.aviso-nivel {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: rgba(125, 91, 166, 0.1);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.final__icono--perdido {
+    background: radial-gradient(circle at 30% 30%, #FDA4AF, #E11D48 65%) !important;
 }
 
 .lista__mensaje {

@@ -66,7 +66,8 @@ export function aleatorio(semilla) {
     };
 }
 
-function barajar(lista, rng) {
+/** Baraja con un generador reproducible (misma semilla → mismo orden) */
+export function barajar(lista, rng) {
     const r = [...lista];
     for (let i = r.length - 1; i > 0; i--) {
         const j = Math.floor(rng() * (i + 1));
@@ -144,13 +145,16 @@ function intento(entradas, rng) {
  * Genera un crucigrama.
  * @param {string|number} semilla misma semilla → mismo crucigrama
  * @param {number} cuantas palabras a intentar colocar
+ * @param {Array<[string, string]>} banco pares [PALABRA, pista] (por defecto, literatura)
  */
-export function generarCrucigrama(semilla, cuantas = 12) {
+export function generarCrucigrama(semilla, cuantas = 12, banco = PALABRAS) {
     const rng = aleatorio(semilla);
-    const elegidas = barajar(PALABRAS, rng).slice(0, cuantas + 6);
+    const elegidas = barajar(banco, rng).slice(0, cuantas + 6);
+    // Lado máximo deseable: con muchas palabras se permite una rejilla algo mayor
+    const lado = cuantas > 12 ? 19 : 15;
     let mejor = null;
 
-    for (let t = 0; t < 30; t++) {
+    for (let t = 0; t < 60; t++) {
         // Empezar por palabras largas ayuda a cruzar más
         const orden = barajar(elegidas, rng).sort((a, b) => b[0].length - a[0].length + (rng() - 0.5) * 6).slice(0, cuantas + 4);
         const r = intento(orden, rng);
@@ -158,8 +162,8 @@ export function generarCrucigrama(semilla, cuantas = 12) {
         const cols = r.colocadas.flatMap((p) => [p.col, p.col + (p.dir === 'H' ? p.palabra.length - 1 : 0)]);
         const alto = Math.max(...filas) - Math.min(...filas) + 1;
         const ancho = Math.max(...cols) - Math.min(...cols) + 1;
-        // Más palabras y una forma más cuadrada y compacta
-        const puntuacion = Math.min(r.colocadas.length, cuantas) * 100 - alto * ancho - Math.abs(alto - ancho) * 8 - Math.max(0, ancho - 15) * 60;
+        // Más palabras y una forma más cuadrada y compacta (que quepa en pantalla y en una hoja)
+        const puntuacion = Math.min(r.colocadas.length, cuantas) * 100 - alto * ancho - Math.abs(alto - ancho) * 8 - Math.max(0, Math.max(alto, ancho) - lado) * 60;
         if (!mejor || puntuacion > mejor.puntuacion) mejor = { ...r, puntuacion };
     }
 

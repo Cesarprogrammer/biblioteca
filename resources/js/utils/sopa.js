@@ -1,5 +1,10 @@
 // Generador de sopas de letras
 import { PALABRAS, aleatorio } from './crucigrama.js';
+import { NIVELES_BASE, TEMAS_GENERALES, intercalar } from './temas.js';
+
+const generales = Object.fromEntries(
+    Object.entries(TEMAS_GENERALES).map(([clave, t]) => [clave, { nombre: t.nombre, icono: t.icono, palabras: t.entradas.map(([p]) => p) }]),
+);
 
 export const TEMAS = {
     literatura: {
@@ -17,18 +22,22 @@ export const TEMAS = {
         icono: 'mdi-bookshelf',
         palabras: ['PAGINA', 'PORTADA', 'INDICE', 'CAPITULO', 'PROLOGO', 'EPILOGO', 'LOMO', 'TAPA', 'AUTOR', 'EDITORIAL', 'TINTA', 'HOJA', 'TITULO', 'DEDICATORIA', 'SOLAPA', 'ISBN', 'PARRAFO', 'NOTA', 'GLOSARIO', 'APENDICE'],
     },
+    ...generales,
 };
 
+const DIR_BASICAS = [[0, 1], [1, 0]];
+const DIR_DIAGONALES = [...DIR_BASICAS, [1, 1], [-1, 1]];
+// También al revés
+const DIR_TODAS = [...DIR_DIAGONALES, [0, -1], [-1, 0], [-1, -1], [1, -1]];
+
+// oportunidades: selecciones que no son una palabra de la lista permitidas
 export const NIVELES = {
-    facil: { nombre: 'Fácil', tamano: 10, palabras: 8, direcciones: [[0, 1], [1, 0]] },
-    medio: { nombre: 'Medio', tamano: 12, palabras: 10, direcciones: [[0, 1], [1, 0], [1, 1], [-1, 1]] },
-    dificil: {
-        nombre: 'Difícil',
-        tamano: 14,
-        palabras: 12,
-        // También al revés
-        direcciones: [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]],
-    },
+    facil: { ...NIVELES_BASE.facil, tamano: 10, palabras: 8, direcciones: DIR_BASICAS, oportunidades: 8 },
+    medio: { ...NIVELES_BASE.medio, tamano: 12, palabras: 10, direcciones: DIR_DIAGONALES, oportunidades: 6 },
+    dificil: { ...NIVELES_BASE.dificil, tamano: 14, palabras: 12, direcciones: DIR_TODAS, oportunidades: 5 },
+    profesional: { ...NIVELES_BASE.profesional, tamano: 15, palabras: 14, direcciones: DIR_TODAS, oportunidades: 4 },
+    // En «Genio» la lista solo muestra la primera letra de cada palabra
+    genio: { ...NIVELES_BASE.genio, tamano: 16, palabras: 16, direcciones: DIR_TODAS, ocultas: true, oportunidades: 3 },
 };
 
 // Letras de relleno con frecuencias parecidas al español (para que no «canten» las palabras)
@@ -46,15 +55,16 @@ function barajar(lista, rng) {
 /**
  * @returns {{ tamano, letras: string[][], palabras: {palabra, celdas: [f,c][]}[] }}
  */
-export function generarSopa(semilla, tema = 'literatura', nivel = 'facil') {
+export function generarSopa(semilla, temas = 'literatura', nivel = 'facil') {
     const rng = aleatorio(semilla);
     const { tamano, palabras: cuantas, direcciones } = NIVELES[nivel];
-    const candidatas = barajar(TEMAS[tema].palabras.filter((p) => p.length <= tamano), rng);
+    // Uno o varios temas: se toman palabras de cada uno por turnos para que la mezcla sea pareja
+    const candidatas = intercalar([].concat(temas).map((t) => barajar(TEMAS[t].palabras.filter((p) => p.length <= tamano), rng)));
     const letras = Array.from({ length: tamano }, () => Array(tamano).fill(null));
     const colocadas = [];
 
     // Las largas primero: cuesta más encajarlas
-    const orden = candidatas.slice(0, cuantas + 6).sort((a, b) => b.length - a.length);
+    const orden = candidatas.slice(0, cuantas + 8).sort((a, b) => b.length - a.length);
 
     for (const palabra of orden) {
         if (colocadas.length >= cuantas) break;

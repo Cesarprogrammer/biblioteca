@@ -29,6 +29,12 @@ return [
         'crucigrama' => ['puntos' => 25, 'minimo_segundos' => 60, 'nombre' => 'Crucigrama'],
         'sopa' => ['puntos' => 20, 'minimo_segundos' => 40, 'nombre' => 'Sopa de letras'],
         'lectura' => ['puntos' => 30, 'minimo_segundos' => 20 * 60, 'nombre' => 'Reto 20 minutos sin pantalla'],
+        // Habilidades cognitivas (el juego solo pide los puntos si se supera su mínimo de aciertos)
+        'asociativa' => ['puntos' => 15, 'minimo_segundos' => 25, 'nombre' => 'Memoria asociativa'],
+        'matematico' => ['puntos' => 20, 'minimo_segundos' => 40, 'nombre' => 'Razonamiento matemático'],
+        'logica' => ['puntos' => 20, 'minimo_segundos' => 40, 'nombre' => 'Deducción lógica'],
+        'atencion' => ['puntos' => 15, 'minimo_segundos' => 25, 'nombre' => 'Atención selectiva'],
+        'visual' => ['puntos' => 15, 'minimo_segundos' => 25, 'nombre' => 'Memoria visual'],
     ],
 
     // Niveles según los puntos acumulados en total (no el saldo)
